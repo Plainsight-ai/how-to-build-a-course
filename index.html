@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Dashboard: Interactive E-Learning Courses with Google Gemini</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Subtle notebook dot-grid background */
+    .notebook-bg {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    /* Smooth section transition */
+    .fade-slide {
+      animation: fadeSlide 0.3s ease-out forwards;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Highlighter effect matching the handwritten notes */
+    .hl-yellow {
+      background: linear-gradient(120deg, #fef08a 0%, #fde047 100%);
+      padding: 0.05rem 0.3rem;
+      border-radius: 0.35rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    /* Flashcard 3D flip styles */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="notebook-bg text-slate-800 antialiased overflow-x-hidden">
+
+  <!-- Mobile Sticky Top Bar -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-xs">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-base shrink-0 shadow-xs">
+        📓
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-extrabold text-slate-900 truncate">Gemini Course Study Hub</h1>
+        <p id="mobile-progress-label" class="text-xs text-slate-500">1 of 6 modules visited</p>
+      </div>
+    </div>
+    <button id="open-sidebar-btn" aria-label="Open navigation" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- Mobile Drawer Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/45 z-30 hidden lg:hidden backdrop-blur-xs"></div>
+
+  <!-- Main Dual-Pane Shell (Mirrors Page 3 Course Architecture!) -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- LEFT SIDEBAR: Dynamic Progress Bar + Table of Contents + Final Quiz Link -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-76 max-w-[85vw] bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none">
+      <!-- Sidebar Header -->
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-700 to-indigo-700 text-white flex items-center justify-center text-xl shadow-sm">
+            📓
+          </div>
+          <div>
+            <h1 class="font-extrabold text-slate-900 text-sm leading-tight">Gemini Study Notes</h1>
+            <p class="text-[11px] font-semibold text-rose-600 uppercase tracking-wider">4-Page Interactive Hub</p>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" aria-label="Close navigation" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100">
+          ✕
+        </button>
+      </div>
+
+      <!-- Dynamic Progress Bar -->
+      <div class="px-5 py-4 bg-blue-50/70 border-b border-blue-100">
+        <div class="flex items-center justify-between text-xs font-bold text-blue-950 mb-1.5">
+          <span>Study Mastery Progress</span>
+          <span id="progress-pct" class="text-blue-700">17%</span>
+        </div>
+        <div class="w-full h-2.5 bg-blue-200/70 rounded-full overflow-hidden">
+          <div id="progress-fill" class="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-500" style="width: 17%;"></div>
+        </div>
+        <p id="progress-text" class="text-[11px] text-blue-800 mt-1.5 font-medium">1 of 6 sections visited</p>
+      </div>
+
+      <!-- Table of Contents -->
+      <nav id="toc-nav" class="flex-1 overflow-y-auto p-3.5 space-y-1">
+        <!-- Rendered dynamically by JS -->
+      </nav>
+
+      <!-- Study Legend Footer -->
+      <div class="p-4 border-t border-slate-100 bg-slate-50/80 text-[11px] space-y-1.5">
+        <div class="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Notebook Color Key</div>
+        <div class="flex flex-wrap gap-2">
+          <span class="inline-flex items-center gap-1 text-rose-700 font-semibold"><span class="w-2 h-2 rounded-full bg-rose-600"></span> Exam Tips</span>
+          <span class="inline-flex items-center gap-1 text-blue-700 font-semibold"><span class="w-2 h-2 rounded-full bg-blue-600"></span> Core Notes</span>
+          <span class="inline-flex items-center gap-1 text-amber-800 font-semibold"><span class="w-2 h-2 rounded-full bg-yellow-400"></span> Key Terms</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT CONTENT AREA -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-10 max-w-5xl mx-auto w-full">
+      <!-- Top Video Resource Bar -->
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-slate-200 px-4 py-3 shadow-xs">
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-slate-700">
+          <span class="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+          </span>
+          <span>Companion Walkthrough Video</span>
+        </div>
+        <a
+          href="https://www.youtube.com/watch?v=DEAgC22NE18"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm shadow-sm transition"
+        >
+          <span>▶</span>
+          <span>Watch the video</span>
+        </a>
+      </div>
+
+      <div id="content-area" class="fade-slide">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Expandable Lightbox Modal (Demonstrates Page 3 Lightbox Feature) -->
+  <div id="lightbox-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 relative fade-slide">
+      <button id="close-lightbox-x" aria-label="Close lightbox" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center transition">
+        ✕
+      </button>
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-extrabold mb-2">
+        🔍 Expandable Lightbox View
+      </div>
+      <h3 class="text-xl font-extrabold text-slate-900 mb-3">Dual-Pane Course Blueprint</h3>
+      <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 mb-4">
+        <svg viewBox="0 0 460 220" class="w-full h-auto">
+          <rect x="8" y="8" width="444" height="204" rx="14" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+          <!-- Intro Banner -->
+          <rect x="20" y="20" width="420" height="44" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+          <text x="230" y="39" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e3a8a">Intro Screen: Full-Screen Hero Image</text>
+          <text x="230" y="55" text-anchor="middle" font-size="10" fill="#3b82f6">+ Intro Card (Title, Subtitle, Objectives)</text>
+          <!-- Left Sidebar -->
+          <rect x="20" y="74" width="135" height="124" rx="8" fill="#fef2f2" stroke="#e11d48" stroke-width="2" />
+          <text x="87" y="96" text-anchor="middle" font-size="11" font-weight="bold" fill="#9f1239">Left Sidebar</text>
+          <rect x="32" y="106" width="110" height="10" rx="5" fill="#fecdd3" />
+          <rect x="32" y="106" width="70" height="10" rx="5" fill="#e11d48" />
+          <text x="87" y="132" text-anchor="middle" font-size="9.5" fill="#881337">• Dynamic Progress Bar</text>
+          <text x="87" y="148" text-anchor="middle" font-size="9.5" fill="#881337">• Table of Contents</text>
+          <text x="87" y="164" text-anchor="middle" font-size="9.5" fill="#881337">• Final Quiz Link</text>
+          <!-- Right Content Area -->
+          <rect x="167" y="74" width="273" height="124" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" />
+          <text x="303" y="96" text-anchor="middle" font-size="11" font-weight="bold" fill="#166534">Right Content Area</text>
+          <text x="303" y="116" text-anchor="middle" font-size="10" fill="#15803d">Banner Image + Title + Learning Outcomes</text>
+          <rect x="183" y="126" width="240" height="34" rx="6" fill="#dcfce7" stroke="#22c55e" stroke-dasharray="4 3" />
+          <text x="303" y="147" text-anchor="middle" font-size="10" font-weight="bold" fill="#166534">T-L-A-T Interactive Widgets</text>
+          <rect x="333" y="168" width="90" height="20" rx="6" fill="#16a34a" />
+          <text x="378" y="182" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#ffffff">Next Module →</text>
+        </svg>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed mb-4">
+        In Gemini Canvas courses, every image acts as an <strong>Expandable Lightbox</strong>: clicking it zooms in to reveal deeper contextual details and labels without cluttering the main lesson view.
+      </p>
+      <button id="close-lightbox-btn" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition">
+        Close Lightbox
+      </button>
+    </div>
+  </div>
+
+  <!-- Prompt Viewer Modal -->
+  <div id="prompt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col p-6 shadow-2xl border border-slate-200 relative fade-slide">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold mb-1">
+            📋 Ready-to-Use Prompt
+          </div>
+          <h3 id="prompt-modal-title" class="text-lg font-extrabold text-slate-900">Prompt</h3>
+        </div>
+        <button id="close-prompt-modal-x" aria-label="Close prompt viewer" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center transition shrink-0">
+          ✕
+        </button>
+      </div>
+      <textarea id="prompt-modal-text" readonly class="flex-1 min-h-[260px] w-full rounded-2xl bg-slate-50 border border-slate-200 p-4 font-mono text-xs text-slate-800 leading-relaxed resize-none focus:outline-none mb-4"></textarea>
+      <div class="flex flex-wrap items-center justify-end gap-2.5">
+        <button id="close-prompt-modal-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition">
+          Close
+        </button>
+        <button id="copy-prompt-modal-btn" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+          📋 Copy Full Prompt
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MODULE METADATA & APPLICATION STATE
+    // =========================================================================
+    const modules = [
+      { id: 'page1', group: 'Study Notes', page: 'Page 1', title: 'Overview & Research (Prompt 1)', icon: '📄' },
+      { id: 'page2', group: 'Study Notes', page: 'Page 2', title: 'Grounding, Models & Verification', icon: '🔎' },
+      { id: 'page3', group: 'Study Notes', page: 'Page 3', title: 'Course Architecture & Canvas UI', icon: '🧩' },
+      { id: 'page4', group: 'Study Notes', page: 'Page 4', title: 'Refinement, Editing & Publishing', icon: '🚀' },
+      { id: 'flashcards', group: 'Exam Prep', page: 'Drill', title: 'Active Recall Flashcards', icon: '🗂️' },
+      { id: 'quiz', group: 'Exam Prep', page: 'Final', title: '5-Question Diagnostic Quiz', icon: '🏆' }
+    ];
+
+    const state = {
+      activeModule: 'page1',
+      visited: new Set(['page1']),
+      // Page 1 interactive state
+      activePipelineStep: 0,
+      promptVars: {
+        theme: 'Alexander the Great',
+        topicsMode: 'blank', // 'custom' | 'blank'
+        level: 'High School / Beginner',
+        language: 'English'
+      },
+      // Page 2 interactive state
+      groundingMode: 'first', // 'only' | 'first'
+      selectedModel: 'neon', // 'neon' | 'carbon'
+      verifyFlags: { 0: false, 1: false, 2: false },
+      // Page 3 interactive state
+      wireframeFocus: 'sidebar', // 'intro' | 'sidebar' | 'content'
+      activeWidgetTab: 'tabs', // 'tabs' | 'lightbox' | 'accordion'
+      accordionOpen: false,
+      galleryIndex: 0,
+      // Page 4 interactive state
+      editMode: 'ai', // 'ai' | 'manual'
+      includeNegativeConstraint: true,
+      simBg: '#ffffff',
+      simTitle: 'Alexander the Great: Rise of an Empire',
+      simLayoutBroken: false,
+      simRecompiling: false,
+      exportPath: 'sites', // 'sites' | 'html'
+      // Flashcards state
+      cardIndex: 0,
+      cardFlipped: false,
+      // Quiz state
+      quizAnswers: {}
+    };
+
+    // Ready-to-copy prompts for the Sidebar "Prompts" section
+    const PROMPTS = {
+      prompt1: {
+        title: 'Prompt 1: The Research Prompt',
+        shortLabel: 'Prompt 1: Research',
+        text: `Prompt 1: The Research Prompt
+
+
+ROLE: You are an expert curriculum researcher and instructional designer.
+
+INPUTS
+
+• Thematic area: [Thematic area]
+• Topics: [Topic 1; Topic 2; Topic 3; …]
+• Learners: [Grade/level]
+• Output language: [e.g. English, Greek, Spanish]
+• Source mode: [Notebook only / Notebook first] (applies only if a notebook is attached to this chat)
+
+Write all content (including Step 1) in the Output language, following the OUTPUT RULES at the end of this prompt.
+
+NOTEBOOK RULES (apply only if a notebook is attached to this chat)
+
+• The attached notebook is the PRIMARY and authoritative source for all course content (overview, concepts, terms, timeline, sources, misconceptions, quiz).
+• “Notebook only”: use ONLY notebook content for course text. Use the web solely to find images and videos.
+• “Notebook first”: use the notebook first; fill gaps from reliable web sources and tag any web-sourced item with [Web].
+• If the notebook and web sources conflict, follow the notebook and list the conflict in the verification checklist.
+• If the notebook contains curriculum objectives, standards or level descriptors, align the learning objectives and content with them.
+• Cite notebook sources by their exact titles.
+• Do not copy long passages verbatim, except short source excerpts with attribution.
+• Images inside notebook files cannot be used (no public URL): always find images on Wikimedia Commons as described below.
+• If the notebook contains YouTube videos, prefer them for the Videos section (they count as verified), still following the “only where it adds value” rule.
+
+WORKFLOW (follow strictly in two steps)
+
+STEP 1: CHECK, SUGGEST, THEN STOP Start by stating either “Notebook attached: [notebook name]. Source mode: [mode].” or “No notebook attached. Researching from the web.” If a notebook is attached, report for each of my topics: “Well covered”, “Partly covered” or “Not covered” by the notebook, with one line on what is missing. Then suggest additional key topics that would strengthen this course. Rules:
+
+• They must NOT overlap with the topics I gave: no subtopics, rewordings or parts of them. Each must add a genuinely new angle (e.g. key people, real-world applications, evidence and methods, connections to other subjects, history of the idea, impact and legacy), as long as it fits the thematic area.
+• Tailor them to the thematic area, the topics I already chose, and the learners’ age and level.
+• If a notebook is attached: in “Notebook first” mode, prefer topics the notebook supports and mark each suggestion “in notebook” or “needs web”; in “Notebook only” mode, suggest ONLY topics the notebook covers well enough to build a full module.
+• Suggest as many as genuinely add value (typically 2 to 6), not a fixed number. Quality over quantity.
+• For each: topic name, one sentence on why it matters for these learners, and one sentence on how it connects to my existing topics.
+
+Then ask me: “Would you like to add any of these topics? Reply with the numbers, ‘all’, or ‘none’.” Do NOT start the research until I reply.
+
+STEP 2: RESEARCH (only after my reply) Research the original topics plus any I confirmed. Gather the must-know content for these learners and verified media. Your output will be the ONLY input for a second prompt that builds an interactive course, so it must be complete, accurate and structured exactly as below. Reorder topics into the most logical sequence if needed (e.g. chronological, or from simple to complex).
+
+ACCURACY RULES
+
+• Use reliable sources: relevant primary sources for the subject (e.g. original documents, texts, data or experiments), plus academic/encyclopedic or educational sources (or the notebook, per the rules above). Sources may be in any language. List 2 to 3 sources per topic in section H.
+• Flag any disputed facts, figures or dates as “debated” rather than stating them as certain.
+• Never invent URLs, filenames or video IDs. Include ONLY images whose Commons page you actually found via search. (Videos follow their own rule below.)
+
+OUTPUT (use this exact structure, in Markdown)
+
+0. Course Meta
+
+• Language: [Output language name] ([ISO 639-1 code, e.g. en, el, es]); Direction: [ltr or rtl]
+• Course title (short, engaging) + subtitle
+• Cover image + 2 backups (same format as images below)
+• 4 to 6 course learning objectives based on the Revised Bloom’s Taxonomy (Anderson & Krathwohl, 2001): • Write each objective as a phrase that STARTS with a measurable action verb and completes the stem “By the end of this course, you will be able to…”. Do NOT repeat the stem in the objective. Add the level in brackets in English at the end, e.g. “Compare the political structures of the main successor kingdoms [Analyze]”. • Use one action verb per objective. Never use vague verbs (know, understand, learn, appreciate, be aware of, or their equivalents). • Progress from lower to higher levels; at least 2 objectives at Analyze, Evaluate or Create, suited to the learners.
+• Suggested sidebar section grouping: topics grouped into logical sections, final quiz last. Each section label max 24 characters including spaces (e.g. “Causes and Outbreak”).
+
+For EACH topic:
+
+A. Titles
+
+• Full title: the module’s main title (any length)
+• Sidebar title: max 22 characters including spaces (about 2 to 3 words). Keep all sidebar titles similar in length (ideally 12 to 22 characters) so they look consistent and fit on one line.
+
+A1. Overview: 2 to 3 sentence summary
+
+A2. Topic objectives (1 to 2): same format as the course objectives (verb first, no stem, level tag), each linked to a course objective
+
+B. Key concepts (3 to 4): each with a title + 40 to 80 word explanation (these become tabs, one image each)
+
+C. Key terms (4 to 6): term + one-line definition
+
+D. Timeline or sequence (3 to 6 entries): key dates for historical topics; otherwise the key steps, stages or process in order. Give each entry a short label (date or step name) + one-line description.
+
+E. Lightbox material (2 to 3): a source excerpt (with attribution), real-world example or short case study, 80 to 150 words each, with a title
+
+F. Common misconception (1) + correction
+
+G. Images: provide 9 candidates per topic, all different, ranked best first. 8 is a HARD MINIMUM: if you are short, broaden the search (related people, places, objects, maps, diagrams, specimens, documents, artworks) before returning fewer. Mix types relevant to the subject (e.g. photos, diagrams, maps, artworks, artifacts, specimens, charts). Prefer images without embedded text, or with text in the Output language.
+
+Include ONLY files whose Commons “File:” page you actually found in search results. Prefer well-known files already used in Wikipedia articles on this topic (they are stable and verified). For each:
+
+• Direct URL: https://commons.wikimedia.org/wiki/Special:FilePath/<Exact_File_Name.ext>?width=1200
+• Commons file page: https://commons.wikimedia.org/wiki/File:<Exact_File_Name.ext>
+• Wikipedia article where it is used (if any)
+• Best-matching key concept (from B), or “general”
+• Type, license (Public Domain / CC BY / CC BY-SA) + author
+• Caption (1 to 2 sentences) and alt text (max 125 characters)
+• Preview caption: one complete phrase, max 60 characters including spaces (about 10 words), no ending period, e.g. “Diagram of the water cycle over land and sea”
+
+No UTM, tracking or other query parameters (except ?width=1200).
+
+H. Sources (2 to 3): the sources used for this topic. For each: author (if any) and title, or the exact notebook source title; add the URL for web sources.
+
+Videos (MANDATORY: minimum 2 for the whole course; at most 1 per topic)
+
+Add a video ONLY to topics where it clearly adds value that text and images cannot, e.g. processes, experiments, demonstrations, animations, maps of change over time, or an expert explaining a debate. Skip topics where text and images already do the job. Do NOT aim for one video per topic. First use any YouTube videos in the attached notebook. Otherwise search YouTube directly for the selected topics, first in the Output language, then in English (e.g. “[topic] explained”). Prefer a good video in the Output language; use another language only if no suitable one exists. Prefer reputable educational channels (e.g. TED-Ed, Crash Course, Khan Academy, National Geographic, university or museum channels, public broadcasters, and well-known subject specialists). Ideally under 20 minutes. For each video give:
+
+• Title (exactly as on YouTube), channel, approximate length (e.g. “~10 min”; exact runtime not needed)
+• Video language: [language name] ([ISO 639-1 code])
+• Watch URL: https://www.youtube.com/watch?v=<ID> (copied from the notebook or search result, not constructed)
+• Video ID (the 11 characters after v=)
+• Topic it supports
+• Why a video here: 1 sentence on what it shows that text/images cannot
+• Status: “from notebook”, “found in search results” or “unverified”
+
+Never return fewer than 2 videos. If you cannot confirm a video, still give your best candidate marked “unverified” plus the exact YouTube search query you used.
+
+Quiz bank
+
+Exactly 5 multiple-choice questions (4 options each, one correct) with correct answer and a 1 to 2 sentence explanation. Spread them as evenly as possible across the confirmed topics. Tag each with the topic, the objective it assesses and its Bloom’s level. Mix of levels: 2 to 3 at Remember/Understand and 2 to 3 at Apply/Analyze (e.g. interpreting a source or data, comparing, cause and effect, applying a concept to a new case). If a notebook is attached, base every question on notebook content. Answer options will be shuffled in the course, so:
+
+• Explanations must never refer to option letters or positions (e.g. “option B”, “the first answer”).
+• Never use “All of the above”, “None of the above” or any option that depends on other options.
+
+Verification checklist
+
+List the number of images provided per topic, any image or fact you could not fully verify, any video marked “unverified”, any video not in the Output language, any notebook-vs-web conflicts, and (in “Notebook first” mode) a count of [Web]-tagged items per topic. Do not list approximate video lengths as unverified.
+
+OUTPUT RULES (apply to everything above)
+
+Language
+
+• Write ALL content in the Output language: Step 1 (including the opening line and the question to me), the course title, section labels, topic titles, sidebar titles, objectives, explanations, terms, timeline, lightbox material, misconceptions, image captions, alt text, preview captions, video reasons and the quiz.
+• Translate source excerpts and quotations into the Output language and note the original language in the attribution.
+• Keep the STRUCTURAL LABELS of this template in English so the second prompt can read them: section headings (e.g. “## 0. Course Meta”, “### B. Key concepts”), field names (e.g. “Sidebar title”, “Direct URL”, “Preview caption”), Bloom’s level tags (e.g. [Analyze]), video Status values and the [Web] tag.
+• Never translate or change URLs, filenames, video IDs or source titles.
+• Bloom’s action verbs must be natural, measurable verbs in the Output language.
+
+Writing style
+
+• NEVER use the em dash (—) anywhere: not in content, titles, captions, quotes or explanations. Use a comma, colon, parentheses or a new sentence instead.
+• Use the en dash (–) ONLY for number and date ranges (e.g. 1914–1918, ages 12–14), never between words or clauses.
+• If a source text or quotation contains an em dash, replace it with a comma, colon or parentheses.
+
+Before sending, silently scan your entire output: replace any em dash (—), check every sidebar title is max 22 characters and every section label max 24, and confirm all content is in the Output language while structural labels stay in English.`
+      },
+      prompt2: {
+        title: 'Prompt 2: The Course Builder Prompt',
+        shortLabel: 'Prompt 2: Course Builder',
+        text: `Prompt 2: The Course Builder Prompt
+
+Create an interactive course on the topic above, using ONLY the research above and the INPUTS of my first prompt in this chat. Do not invent facts, URLs, filenames or video IDs; copy all URLs exactly.
+
+LANGUAGE
+
+• Use the Language, ISO code and Direction from the research’s Course Meta.
+• Write ALL learner-facing text in that language, including every fixed label quoted in this prompt: buttons, headings, progress text, “Start Course →”, “By the end of this course, you will be able to:”, “You will be able to…”, “Watch”, “Read more”, “Visual Evidence”, “Myth vs Fact”, “Sources”, “Final Quiz”, “Visit all modules to unlock the Final Quiz”, “Video not loading? Watch on YouTube”, “View on Wikimedia Commons”, the quiz pass statement, “Question X of 5”, “Correct!”, “Not quite”, “Next”, “Retake Quiz”, “Restart Course” and all messages. Translate them naturally; do not leave any English label (unless the language is English).
+• Set <html lang=”[ISO code]”>. If Direction is rtl, set dir=”rtl” and mirror the layout (sidebar on the right, arrows reversed).
+• Never show the English structural labels from the research (section headings, field names, Bloom’s tags, Status values, [Web]) to learners.
+
+FONTS
+
+• Load fonts from Google Fonts with display=swap and <link rel=”preconnect”> to fonts.googleapis.com and fonts.gstatic.com. Load only the weights you use (max 3).
+• BOTH the heading font and the body font MUST include every character of the course language’s script. Never use a decorative font that lacks it (e.g. Cinzel has no Greek letters).
+• Safe choices by script (if unsure, use the Noto family): • Latin, Greek, Cyrillic: Noto Sans, Noto Serif, Open Sans, Roboto, Literata • Arabic: Noto Naskh Arabic, Cairo • Hebrew: Noto Sans Hebrew, Rubik • Devanagari: Noto Sans Devanagari • Chinese / Japanese / Korean: Noto Sans SC / Noto Sans JP / Noto Sans KR (max 2 weights)
+• Always end every font stack with system fallbacks, e.g. ‘Noto Sans’, system-ui, ‘Segoe UI’, Arial, sans-serif (or Georgia, ‘Times New Roman’, serif), so the course stays fully readable if Google Fonts is blocked.
+
+WRITING STYLE
+
+• NEVER use the em dash (—) in any course text (titles, messages, feedback, labels). Use a comma, colon, parentheses or a new sentence instead. Use the en dash (–) only for number and date ranges. If the research contains an em dash, replace it.
+
+TECHNICAL FOUNDATION
+
+• One self-contained page with inline CSS and JavaScript; no external libraries (Google Fonts allowed).
+• Store all content in one JS object COURSE_DATA and build the course from it.
+• One script at the end of the body, run on DOMContentLoaded; handle all clicks with event delegation (data-attributes), no inline onclick.
+• Keep state in memory only (no localStorage/sessionStorage).
+• Complete every topic in full; no placeholders such as “…” or “add more here”.
+
+COVER OVERVIEW SCREEN (shown before the course starts)
+
+• Full-screen cover image with a dark overlay, and a centred card on top containing: • A small pill label: thematic area · learner level (from my first prompt’s INPUTS) • Course title (large heading) + subtitle • A “Course Learning Objectives” panel headed “By the end of this course, you will be able to:”, listing all course objectives as a clean bulleted list, each exactly as written in the research (they already start with the verb; never repeat the heading’s wording in the items). Remove the Bloom’s level tags (e.g. [Analyze]) and show NO level labels, badges or coloured tags. • A “Start Course →” button, with a short line beside it (e.g. “X Interactive Modules · Sources & Examples · Final Assessment”)
+• The sidebar and course content appear only after “Start Course” is clicked.
+
+SIDEBAR (left; right for rtl languages; about 300px wide)
+
+• Course title at top; directly beneath, a live progress bar “X of Y sections · Z%”; then topics grouped under their section labels, Final Quiz last. Active item highlighted, ✓ on completed items. The Final Quiz shows a 🔒 icon while locked (see QUIZ LOCK).
+• Each topic item shows its number and the research’s “Sidebar title” (e.g. “1. Road to War”), NOT the full title. The full title appears only on the module banner.
+• Every topic item and section label stays on ONE line: white-space: nowrap, with overflow: hidden and text-overflow: ellipsis as a safety net, plus the full title as a tooltip (title attribute). Use one consistent font size (~15px) for all items.
+• Below 900px the sidebar becomes a slide-in menu with a hamburger button.
+
+CONTENT AREA (one section at a time, Previous/Next buttons, scroll to top on change) Each topic follows THIS ORDER: a) A banner header image (topic’s best image) behind the module’s Full title, with dark gradient overlay b) The topic objectives in a “You will be able to…” box, each exactly as written in the research (verb first, no Bloom’s level labels) c) Overview: subtitle and short explanatory text (max ~80 words per block) d) VIDEO, only in topics that have one in the research, placed directly after the Overview under the heading “Watch”, with the “Why a video here” sentence as a one-line intro. Topics without a video skip this block entirely (no empty placeholder or “no video” message). e) Tabs (key concepts): role=”tablist/tab/tabpanel”, first active, arrow-key support. Each tab panel shows its image (see IMAGE ALLOCATION) in a side-by-side layout: image on one side, text on the other; stacked on mobile. f) Accordions (key terms): aria-expanded, one open at a time, smooth animation g) A visual timeline of the key dates or steps (as given in the research) h) Concept cards / “Read more” buttons opening LIGHTBOXES with the source excerpts, examples and case studies i) A “Visual Evidence” gallery (see GALLERY rules) j) The common misconception as a highlighted “Myth vs Fact” card k) A small, muted “Sources” line at the very end of the module listing the topic’s sources from section H (web sources as links opening in a new tab)
+
+IMAGE ALLOCATION (per topic, in this priority order; no image repeated within a topic)
+
+1. Banner: the best-ranked image.
+
+2. Gallery (reserved BEFORE the tabs so every topic gets one): 3 images, taking images marked “general” first. Use 6 only if enough images remain for the banner, one per tab and 6 gallery images.
+
+3. Tabs: one image per tab from the remaining images, using the image matched to that concept, otherwise the next unused image. If none is left, show that tab’s text full-width.
+
+4. Any images not shown become backups for the FALLBACK CHAIN.
+
+Omit the gallery ONLY if the topic has fewer than 4 working images in total.
+
+GALLERY
+
+• Show exactly 3 or 6 images (full rows only).
+• CSS grid: 3 equal columns on desktop and tablet, 1 column on mobile; equal-height cards with object-fit: cover and a fixed aspect ratio (e.g. 4:3), so rows align perfectly.
+• Under each gallery image, show its Preview caption from the research, exactly as written (max 60 characters, about 10 words). Never write a new one or cut one short. Style: small text (~14px), max 2 lines, fixed caption height so all cards in a row stay the same height.
+• If a gallery image fails, replace it with a backup first; if no backup is left, take a tab’s image (that tab then shows text full-width) so the gallery keeps 3 images. Only hide the gallery if fewer than 3 working images remain for it.
+
+IMAGE DISPLAY (applies to ALL images: banner, tabs, gallery)
+
+• Banner and tab images show the image only. Gallery images show only the Preview caption (see GALLERY). No full captions, credits, licenses or links appear beneath any image.
+• On hover/focus show a subtle zoom icon and slight scale effect; set cursor: zoom-in.
+• Images are keyboard-focusable buttons with the alt text as their accessible name.
+• Clicking opens the lightbox showing the large image with its full caption, author, license and a “View on Wikimedia Commons” link. These details appear ONLY in the lightbox.
+• Images: <img src=”[URL]” alt=”[alt]” loading=”lazy” referrerpolicy=”no-referrer”>
+• FALLBACK CHAIN: each image slot holds its primary URL plus unused backup candidates from the research. On error, automatically try the next candidate, along with that candidate’s own preview caption. If all fail, remove that image silently (tab panels then show text full-width). Never show a text box in place of an image.
+
+LIGHTBOX (one reusable modal)
+
+• Close via ✕, ESC or clicking the overlay; lock background scroll.
+• While open, keep keyboard focus inside the lightbox (Tab and Shift+Tab cycle within it); on close, return focus to the element that opened it.
+
+VIDEOS
+
+• Include every video from the research, each in its assigned topic only.
+• Build each embed from the Video ID, responsive 16:9, using the course ISO code as LANG: <iframe src=”https://www.youtube-nocookie.com/embed/VIDEO_ID?rel=0&hl=LANG&cc_lang_pref=LANG” title=”[title]” referrerpolicy=”strict-origin-when-cross-origin” allow=”accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen” allowfullscreen></iframe>
+• If the video’s language differs from the course language, also add &cc_load_policy=1 (subtitles on by default) and show a small note under the title, e.g. “Video in English. Subtitles may be available.” (in the course language).
+• Show the title, channel and approximate length above the player.
+• Under each video, a fallback card: thumbnail https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg linking to the Watch URL (new tab), labelled “Video not loading? Watch on YouTube”.
+
+PROGRESS & COMPLETION
+
+• Topic sections count as complete when visited.
+• The Final Quiz section counts as complete ONLY when the learner passes (at least 4/5 = 80%). Opening it or failing it does not count.
+• Therefore progress can reach 100% only after all topics are visited AND the quiz is passed. Before passing, the quiz shows no ✓ in the sidebar.
+
+QUIZ LOCK
+
+• The Final Quiz is LOCKED until every topic section has been visited.
+• While locked: the sidebar quiz item shows a 🔒 icon. If the learner opens the quiz (from the sidebar or the Next button on the last module), show a short message “Visit all modules to unlock the Final Quiz” with links to the modules not yet visited, instead of the quiz.
+• As soon as the last unvisited module is opened, unlock the quiz automatically: remove the 🔒 and make it fully accessible.
+
+FINAL QUIZ (use all 5 questions from the quiz bank)
+
+• State the pass mark before starting: “You need 4 out of 5 (80%) to complete the course.”
+• One question at a time, “Question X of 5”.
+• On selection: lock options, mark correct green and wrong red, show “Correct!” or “Not quite” + explanation, then enable “Next”.
+• After Q5: score summary (score/5, %) and a review of each question with the correct answer. • PASS (4–5/5): congratulation message, quiz marked ✓, progress updates to 100%, then show the ENDING. • FAIL (0–3/5): encouraging message, links to the topics of the missed questions for review, and a “Retake Quiz” button that restarts the quiz with the questions and answer options in a new random order. Unlimited retakes.
+
+ENDING (only after passing)
+
+• A closing message recapping the learning objectives achieved, and a “Restart Course” button that resets all progress, checkmarks, quiz lock, quiz answers and score and returns to the cover overview.
+
+DESIGN
+
+• Modern, readable, suited to the learners’ age; palette matching the subject; typography per the FONTS rules; base font ≥16px; strong contrast; visible focus states; fully responsive.
+
+Before finishing, silently check that every accordion, tab, lightbox (with focus kept inside), video (placed after the Overview), sources line and quiz question works; every topic with 4 or more working images shows a gallery of 3 or 6 with preview captions; every sidebar item and section label fits on one line using the Sidebar title; objectives never repeat the heading’s wording; the quiz stays locked until all modules are visited; progress reaches 100% only after passing; retake reshuffles questions and answers; restart fully resets (including the quiz lock); ALL learner-facing text (including labels) is in the course language and every character renders in the chosen fonts; and no em dash (—) appears anywhere. Do not output the checklist.`
+      }
+    };
+
+    let activeModalPromptKey = 'prompt1';
+
+    // Flashcards data (100% faithful to the 4-page PDF)
+    const flashcards = [
+      {
+        term: 'AI Slop',
+        def: 'Shallow, generic, or unverified content generated by one-shot AI workflows. Eliminated by separating research (Prompt 1) from code generation (Prompt 2).'
+      },
+      {
+        term: 'R-V-C Memory Trick',
+        def: 'Research (Prompt 1) → Verify (Check the Verification List) → Canvas (Prompt 2 builds the interactive course).'
+      },
+      {
+        term: 'Notebook Only vs. Notebook First',
+        def: 'Notebook Only locks Gemini strictly to internal notebook data. Notebook First prioritizes your notebook while filling gaps with external reliable sources & Search/YouTube.'
+      },
+      {
+        term: 'Neon Model vs. Carbon Model',
+        def: 'Neon Model is selected over Auto for deep subject analysis & course assembly. Carbon Model is specialized for coding tasks (optional if Neon compiles well).'
+      },
+      {
+        term: 'The Verification List',
+        def: 'Found at the BOTTOM of Prompt 1’s multi-thousand-character output. Flags potential factual inaccuracies and visual/media errors. Must be reviewed BEFORE generating code!'
+      },
+      {
+        term: 'T-L-A-T Memory Trick',
+        def: 'Interactive Widgets inside Canvas: Tabs (updates text + diagram together), Lightboxes (click to zoom + extra info), Accordions (& Media Galleries), Timelines (& Case Studies).'
+      },
+      {
+        term: 'Strict Negative Constraints',
+        def: 'Using phrases like "change nothing but..." during AI Prompt Editing to prevent unintended layout or quiz breakage during full recompilation.'
+      },
+      {
+        term: 'Google Sites vs. Download Code',
+        def: 'Google Sites: Export → Publish → short URL slug → copy URL → Save (stored in Google Drive). Download Code: self-contained .html file for your own web server or LMS.'
+      }
+    ];
+
+    // 5-Question Diagnostic Quiz (4 options each + choice-specific feedback + collective summary)
+    const quizQuestions = [
+      {
+        q: 'Why does the Two-Prompt Architecture prevent "AI slop" compared to one-shot AI prompts?',
+        options: [
+          'It separates structured research and fact-checking (Prompt 1) from code compilation (Prompt 2).',
+          'It forces Gemini to use Articulate Storyline instead of web code.',
+          'It disables Google Search and YouTube so no media is included.',
+          'It limits the research output to fewer than 100 characters.'
+        ],
+        correct: 0,
+        feedback: [
+          'Correct! Separating research and verification from Canvas code generation ensures accurate, deep content before any UI is built.',
+          'Incorrect. Articulate Storyline is the traditional manual tool that takes hours; Gemini replaces that workflow with Canvas.',
+          'Incorrect. Gemini’s direct connection to Google Search and YouTube is actually a major advantage for sourcing media.',
+          'Incorrect. Prompt 1 produces thousands of characters of deep research.'
+        ]
+      },
+      {
+        q: 'How does "Notebook First" differ from "Notebook Only" when attaching a Gemini Notebook?',
+        options: [
+          'Notebook First deletes your uploaded notes after reading them.',
+          'Notebook Only uses external websites first, then checks your notebook.',
+          'Notebook First prioritizes your notebook and fills gaps with reliable external sources & Search/YouTube; Notebook Only is strictly locked to internal notebook data.',
+          'There is no difference; both modes are identical.'
+        ],
+        correct: 2,
+        feedback: [
+          'Incorrect. Neither mode deletes your uploaded notebook.',
+          'Incorrect. That is backwards—Notebook Only locks Gemini strictly to internal notebook data.',
+          'Correct! Notebook First is hybrid (notebook + external reliable sources), whereas Notebook Only is strictly locked to your notebook.',
+          'Incorrect. They control whether Gemini can supplement your notes with external web retrieval.'
+        ]
+      },
+      {
+        q: 'Where is the Verification List located, and why is skipping it a Common Mistake?',
+        options: [
+          'At the top of Google Drive; skipping it deletes your URL slug.',
+          'At the bottom of Prompt 1’s research output; skipping it leads to broken visuals and wrong facts.',
+          'Inside the final quiz; skipping it removes the 4 multiple-choice options.',
+          'Inside the Carbon Model settings; skipping it disables HTML downloads.'
+        ],
+        correct: 1,
+        feedback: [
+          'Incorrect. Google Drive is where Google Sites exports are stored, not where the Verification List appears.',
+          'Correct! Always review the Verification List at the bottom of Prompt 1 before moving to Canvas code generation.',
+          'Incorrect. The Verification List is part of Phase 1 (Research), before the quiz is even built.',
+          'Incorrect. The Verification List is a quality-control summary generated by Prompt 1.'
+        ]
+      },
+      {
+        q: 'Which combination accurately describes the Automated Diagnostic Quiz built in Phase 2?',
+        options: [
+          '10 true/false questions with no feedback.',
+          '5 open-ended essays graded automatically in a gradebook.',
+          '5 multiple-choice questions, 4 options each, with choice-specific feedback + a collective score summary.',
+          '3 matching questions with a single final score only.'
+        ],
+        correct: 2,
+        feedback: [
+          'Incorrect. Remember the Exam Tip: 5 Qs × 4 Options + Dual Feedback!',
+          'Incorrect. In fact, gradebook tracking is listed as a Knowledge Gap / Watch-Out on Page 4.',
+          'Correct! Each answer triggers choice-specific feedback (why right/wrong), followed by a collective score summary.',
+          'Incorrect. The generated quiz uses 5 multiple-choice questions with 4 options each.'
+        ]
+      },
+      {
+        q: 'Why must AI Prompt Editing include strict negative constraints like "change nothing but...", and where are Google Sites exports stored?',
+        options: [
+          'Because AI recompiles from scratch (preventing broken layouts/quizzes); Google Sites exports are stored in Google Drive.',
+          'Because Manual Code Editing is slower; Google Sites exports are stored only as local .html files.',
+          'To switch from Neon to Auto; Google Sites exports are stored inside YouTube.',
+          'To hide the Left Sidebar; Google Sites exports cannot be accessed later.'
+        ],
+        correct: 0,
+        feedback: [
+          'Correct! Full recompilation can accidentally alter other elements unless constrained, and Google Sites exports live in Google Drive.',
+          'Incorrect. Manual Code Editing is instant (faster than AI recompilation), and local .html files come from "Download the code".',
+          'Incorrect. Negative constraints protect layout/quiz integrity during recompilation, and exports live in Google Drive.',
+          'Incorrect. You can always find your exported Google Sites courses later inside Google Drive.'
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. SIDEBAR, PROGRESS BAR & NAVIGATION
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('toc-nav');
+      const groups = ['Study Notes', 'Exam Prep'];
+
+      nav.innerHTML = groups.map(groupName => {
+        const items = modules.filter(m => m.group === groupName);
+        return `
+          <div class="pt-2 pb-1">
+            <div class="px-3 mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+              ${groupName}
+            </div>
+            <div class="space-y-1">
+              ${items.map(mod => {
+                const isActive = state.activeModule === mod.id;
+                const isVisited = state.visited.has(mod.id);
+                return `
+                  <button
+                    onclick="navigateTo('${mod.id}')"
+                    class="w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-all ${
+                      isActive
+                        ? 'bg-blue-700 text-white shadow-sm font-bold'
+                        : 'text-slate-700 hover:bg-slate-100 font-medium'
+                    }"
+                  >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-base shrink-0">${mod.icon}</span>
+                      <div class="min-w-0">
+                        <div class="text-[10px] uppercase tracking-wide ${isActive ? 'text-blue-200' : 'text-slate-400'}">${mod.page}</div>
+                        <div class="text-xs truncate">${mod.title}</div>
+                      </div>
+                    </div>
+                    <span class="shrink-0">
+                      ${
+                        isActive
+                          ? '<span class="w-2 h-2 rounded-full bg-yellow-300 inline-block"></span>'
+                          : isVisited
+                            ? '<span class="text-emerald-600 text-xs font-extrabold">✓</span>'
+                            : '<span class="w-2 h-2 rounded-full bg-slate-200 inline-block"></span>'
+                      }
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('') + `
+        <div class="pt-3 mt-2 border-t border-slate-100 pb-2">
+          <div class="px-3 mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            Prompts
+          </div>
+          <div class="space-y-2 px-1">
+            ${['prompt1', 'prompt2'].map((key, idx) => {
+              const p = PROMPTS[key];
+              return `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-blue-300 transition">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-bold text-slate-800 truncate">${idx + 1}. ${p.shortLabel}</span>
+                    <button
+                      onclick="openPromptModal('${key}')"
+                      title="Preview full prompt"
+                      class="text-[11px] font-bold text-blue-700 hover:underline shrink-0"
+                    >
+                      View
+                    </button>
+                  </div>
+                  <button
+                    onclick="copyPrompt('${key}', this)"
+                    class="w-full py-1.5 px-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <span>📋</span>
+                    <span>Copy Prompt ${idx + 1}</span>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      // Update Progress Bar
+      const visitedCount = state.visited.size;
+      const total = modules.length;
+      const pct = Math.round((visitedCount / total) * 100);
+      document.getElementById('progress-fill').style.width = `${pct}%`;
+      document.getElementById('progress-pct').textContent = `${pct}%`;
+      document.getElementById('progress-text').textContent =
+        visitedCount === total ? '🎉 All 6 sections explored!' : `${visitedCount} of ${total} sections visited`;
+      document.getElementById('mobile-progress-label').textContent = `${visitedCount} of ${total} modules visited`;
+    }
+
+    function navigateTo(moduleId) {
+      state.activeModule = moduleId;
+      state.visited.add(moduleId);
+      closeSidebar();
+      renderSidebar();
+      renderContent();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Mobile drawer events
+    const sidebarEl = document.getElementById('sidebar');
+    const backdropEl = document.getElementById('sidebar-backdrop');
+    function openSidebar() {
+      sidebarEl.classList.remove('-translate-x-full');
+      backdropEl.classList.remove('hidden');
+    }
+    function closeSidebar() {
+      sidebarEl.classList.add('-translate-x-full');
+      backdropEl.classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    backdropEl.addEventListener('click', closeSidebar);
+
+    // Lightbox modal events
+    function openLightbox() {
+      const m = document.getElementById('lightbox-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeLightbox() {
+      const m = document.getElementById('lightbox-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    document.getElementById('close-lightbox-x').addEventListener('click', closeLightbox);
+    document.getElementById('close-lightbox-btn').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox-modal') closeLightbox();
+    });
+
+    // Prompt copy & modal helpers (uses execCommand for iframe compatibility)
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.top = '-9999px';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      textarea.setSelectionRange(0, textarea.value.length);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(textarea);
+      return ok;
+    }
+
+    function copyPrompt(key, btnEl) {
+      const promptObj = PROMPTS[key];
+      if (!promptObj) return;
+      copyTextToClipboard(promptObj.text);
+      if (btnEl) {
+        const originalHtml = btnEl.innerHTML;
+        btnEl.innerHTML = '<span>✓</span><span>Copied!</span>';
+        btnEl.classList.remove('bg-blue-700', 'hover:bg-blue-800');
+        btnEl.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        setTimeout(() => {
+          btnEl.innerHTML = originalHtml;
+          btnEl.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+          btnEl.classList.add('bg-blue-700', 'hover:bg-blue-800');
+        }, 1800);
+      }
+    }
+
+    function openPromptModal(key) {
+      activeModalPromptKey = key;
+      const p = PROMPTS[key];
+      if (!p) return;
+      document.getElementById('prompt-modal-title').textContent = p.title;
+      document.getElementById('prompt-modal-text').value = p.text;
+      const modal = document.getElementById('prompt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      closeSidebar();
+    }
+
+    function closePromptModal() {
+      const modal = document.getElementById('prompt-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('close-prompt-modal-x').addEventListener('click', closePromptModal);
+    document.getElementById('close-prompt-modal-btn').addEventListener('click', closePromptModal);
+    document.getElementById('copy-prompt-modal-btn').addEventListener('click', function () {
+      copyPrompt(activeModalPromptKey, this);
+    });
+    document.getElementById('prompt-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'prompt-modal') closePromptModal();
+    });
+
+    // =========================================================================
+    // 3. HELPER COMPONENTS (CALLOUTS & NAVIGATION FOOTER)
+    // =========================================================================
+    function renderCallouts({ examTip, memoryTrick, commonMistake }) {
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${examTip ? `
+            <div class="rounded-2xl bg-rose-50 border-2 border-rose-200 p-4 flex items-start gap-3">
+              <span class="text-xl shrink-0">🎯</span>
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-rose-700 mb-0.5">Exam Tip</div>
+                <p class="text-sm font-semibold text-rose-950 leading-snug">${examTip}</p>
+              </div>
+            </div>
+          ` : ''}
+          ${memoryTrick ? `
+            <div class="rounded-2xl bg-amber-50 border-2 border-amber-200 p-4 flex items-start gap-3">
+              <span class="text-xl shrink-0">🧠</span>
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-0.5">Memory Trick</div>
+                <p class="text-sm font-semibold text-amber-950 leading-snug">${memoryTrick}</p>
+              </div>
+            </div>
+          ` : ''}
+          ${commonMistake ? `
+            <div class="rounded-2xl bg-red-50 border-2 border-red-300 p-4 flex items-start gap-3">
+              <span class="text-xl shrink-0">⚠️</span>
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-red-700 mb-0.5">Common Mistake</div>
+                <p class="text-sm font-semibold text-red-950 leading-snug">${commonMistake}</p>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderFooterNav(prevId, prevLabel, nextId, nextLabel) {
+      return `
+        <div class="mt-8 pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          ${prevId ? `
+            <button onclick="navigateTo('${prevId}')" class="px-5 py-3 rounded-2xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-sm transition">
+              ← ${prevLabel}
+            </button>
+          ` : '<div></div>'}
+          ${nextId ? `
+            <button onclick="navigateTo('${nextId}')" class="px-6 py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-md shadow-blue-200 transition">
+              ${nextLabel} →
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. MODULE RENDERERS (PAGES 1–4 + FLASHCARDS + QUIZ)
+    // =========================================================================
+    function renderContent() {
+      const container = document.getElementById('content-area');
+      container.classList.remove('fade-slide');
+      void container.offsetWidth;
+      container.classList.add('fade-slide');
+
+      try {
+        switch (state.activeModule) {
+          case 'page1': container.innerHTML = renderPage1(); break;
+          case 'page2': container.innerHTML = renderPage2(); break;
+          case 'page3': container.innerHTML = renderPage3(); break;
+          case 'page4': container.innerHTML = renderPage4(); break;
+          case 'flashcards': container.innerHTML = renderFlashcards(); break;
+          case 'quiz': container.innerHTML = renderQuiz(); break;
+        }
+      } catch (err) {
+        container.innerHTML = `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold">Something went wrong rendering this section: ${err.message}</div>`;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 1: OVERVIEW & PHASE 1 (RESEARCH & PROMPT 1)
+    // -------------------------------------------------------------------------
+    function renderPage1() {
+      const pipelineSteps = [
+        {
+          label: 'Prompt 1: Research & Fact-Check',
+          tag: 'R',
+          detail: 'Gemini acts strictly as an educational researcher—NOT a course builder. It gathers verified facts, reliable sources, and media via Google Search & YouTube.'
+        },
+        {
+          label: 'Verification List',
+          tag: 'V',
+          detail: 'A quality-control summary at the bottom of Prompt 1’s output that flags uncertain facts or potential visual/media errors before any code is written.'
+        },
+        {
+          label: 'Prompt 2: Canvas Code',
+          tag: 'C',
+          detail: 'Inside Gemini Canvas, Prompt 2 compiles your validated research into a responsive, dual-pane interactive web course.'
+        },
+        {
+          label: 'Interactive Course',
+          tag: '★',
+          detail: 'A complete e-learning experience with a progress bar, tabbed concepts, expandable lightboxes, accordions, timelines, and a 5-question scored quiz.'
+        }
+      ];
+
+      const activeStep = pipelineSteps[state.activePipelineStep];
+      const pv = state.promptVars;
+
+      return `
+        <div class="space-y-6">
+          <!-- Page Banner -->
+          <div class="bg-gradient-to-br from-blue-800 via-blue-700 to-indigo-800 rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">Page 1 of 4</span>
+              <span class="px-3 py-1 rounded-full bg-yellow-300 text-slate-900 text-xs font-extrabold">Core Principle</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-2 leading-tight">
+              Interactive E-Learning Courses with Google Gemini
+            </h2>
+            <p class="text-blue-100 text-sm sm:text-base max-w-2xl leading-relaxed">
+              Learn how to replace hours of manual authoring (like <strong>Articulate Storyline</strong>) and eliminate shallow <span class="bg-yellow-300 text-slate-900 px-1.5 py-0.5 rounded font-bold">"AI Slop"</span> using the <strong>Two-Prompt Architecture</strong>.
+            </p>
+          </div>
+
+          <!-- Interactive R-V-C Pipeline Diagram -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+              <div>
+                <h3 class="text-lg font-extrabold text-rose-700">OVERVIEW & CORE PRINCIPLE</h3>
+                <p class="text-xs text-slate-500">Click any stage in the Two-Prompt Architecture flowchart to inspect it.</p>
+              </div>
+              <span class="hl-yellow text-xs">Two-Prompt Architecture</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5 text-sm">
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="font-bold text-slate-900 mb-1">⏳ Traditional Tools</div>
+                <p class="text-xs text-slate-600"><strong>Articulate Storyline</strong> = hours of manual assembly.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+                <div class="font-bold text-rose-900 mb-1">😬 One-Shot AI</div>
+                <p class="text-xs text-rose-800">Produces shallow, generic <span class="hl-yellow">"AI Slop"</span>.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div class="font-bold text-emerald-900 mb-1">✨ The Solution</div>
+                <p class="text-xs text-emerald-800">Separates <strong>research</strong> from <strong>code</strong>.</p>
+              </div>
+            </div>
+
+            <!-- Interactive Flowchart -->
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-stretch mb-4">
+              ${pipelineSteps.map((step, i) => `
+                <button
+                  onclick="setPipelineStep(${i})"
+                  class="p-3.5 rounded-2xl border-2 text-left transition-all flex flex-col justify-between ${
+                    state.activePipelineStep === i
+                      ? 'bg-blue-700 border-blue-700 text-white shadow-md'
+                      : 'bg-slate-50 border-slate-200 hover:border-blue-400 text-slate-800'
+                  }"
+                >
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
+                      state.activePipelineStep === i ? 'bg-yellow-300 text-slate-900' : 'bg-blue-100 text-blue-800'
+                    }">${step.tag}</span>
+                    ${i < 3 ? `<span class="text-xs font-bold ${state.activePipelineStep === i ? 'text-blue-200' : 'text-rose-500'}">→</span>` : ''}
+                  </div>
+                  <div class="font-bold text-xs leading-snug">${step.label}</div>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-sm text-blue-950">
+              <strong class="text-blue-800">${activeStep.label}:</strong> ${activeStep.detail}
+            </div>
+          </div>
+
+          <!-- Phase 1: Why Gemini & Interactive Prompt 1 Variable Builder -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <div>
+              <h3 class="text-lg font-extrabold text-rose-700 mb-2">PHASE 1: RESEARCH & PROMPT 1</h3>
+              <ul class="space-y-2 text-sm text-slate-700">
+                <li class="flex items-start gap-2"><span class="text-blue-600 font-bold">•</span> <span><strong>Why Gemini?</strong> Connects directly to <span class="hl-yellow">Google Search & YouTube</span> for real images and videos.</span></li>
+                <li class="flex items-start gap-2"><span class="text-blue-600 font-bold">•</span> <span>Works on both <strong>Free & Paid tiers</strong> (free ChatGPT & Claude struggle with media sourcing).</span></li>
+                <li class="flex items-start gap-2"><span class="text-blue-600 font-bold">•</span> <span><strong>Prompt 1</strong> = AI acts as a strict researcher, <strong class="text-rose-600 underline">NOT</strong> a course builder.</span></li>
+              </ul>
+            </div>
+
+            <!-- Interactive Prompt 1 Variable Configurator -->
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-blue-700 mb-3">
+                🧪 Interactive Bracketed Variables Builder
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">[Thematic Area]</label>
+                  <select onchange="updatePromptVar('theme', this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-500 outline-none">
+                    ${['Alexander the Great', 'Electromagnetism', 'American Civil War', 'Kingdom of Living Things'].map(t => `
+                      <option value="${t}" ${pv.theme === t ? 'selected' : ''}>${t}</option>
+                    `).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">[Topics]</label>
+                  <div class="flex gap-2">
+                    <button onclick="updatePromptVar('topicsMode', 'blank')" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold border transition ${pv.topicsMode === 'blank' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-600 border-slate-300'}">
+                      Leave Blank (AI Suggests!)
+                    </button>
+                    <button onclick="updatePromptVar('topicsMode', 'custom')" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold border transition ${pv.topicsMode === 'custom' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-600 border-slate-300'}">
+                      Custom Syllabus
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">[Learner Level]</label>
+                  <select onchange="updatePromptVar('level', this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-500 outline-none">
+                    ${['Middle School', 'High School / Beginner', 'University / Advanced'].map(l => `
+                      <option value="${l}" ${pv.level === l ? 'selected' : ''}>${l}</option>
+                    `).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">[Output Language] (Multilingual)</label>
+                  <select onchange="updatePromptVar('language', this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-500 outline-none">
+                    ${['English', 'Spanish', 'French', 'German', 'Japanese'].map(lang => `
+                      <option value="${lang}" ${pv.language === lang ? 'selected' : ''}>${lang}</option>
+                    `).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <!-- Live Prompt Preview -->
+              <div class="rounded-xl bg-slate-900 text-slate-100 p-4 font-mono text-xs leading-relaxed">
+                <div class="text-emerald-400 mb-1">// Prompt 1 Configuration Preview</div>
+                <div>Act strictly as an educational researcher (do NOT build course code yet).</div>
+                <div>• Thematic Area: <span class="text-yellow-300 font-bold">[${pv.theme}]</span></div>
+                <div>• Topics: <span class="text-yellow-300 font-bold">[${pv.topicsMode === 'blank' ? 'Left blank → Gemini will suggest foundational syllabus topics!' : 'Origins, Core Mechanics, Key Milestones, Legacy'}]</span></div>
+                <div>• Learner Level: <span class="text-sky-300 font-bold">[${pv.level}]</span> | Output Language: <span class="text-sky-300 font-bold">[${pv.language}]</span></div>
+              </div>
+            </div>
+          </div>
+
+          ${renderCallouts({
+            examTip: 'Research ALWAYS precedes code to prevent AI slop!',
+            memoryTrick: 'R-V-C = Research, Verify, Canvas!'
+          })}
+
+          ${renderFooterNav(null, '', 'page2', 'Page 2: Grounding, Models & Verification')}
+        </div>
+      `;
+    }
+
+    function setPipelineStep(idx) {
+      state.activePipelineStep = idx;
+      renderContent();
+    }
+    function updatePromptVar(key, val) {
+      state.promptVars[key] = val;
+      renderContent();
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 2: GROUNDING, MODELS & VERIFICATION
+    // -------------------------------------------------------------------------
+    function renderPage2() {
+      const isOnly = state.groundingMode === 'only';
+      const isNeon = state.selectedModel === 'neon';
+      const flags = [
+        { label: 'Factual Claim Flag: Verify exact battle year & primary source citation', type: 'Fact Check' },
+        { label: 'Visual/Media Error Flag: Confirm YouTube video & map image URLs load cleanly', type: 'Media Check' },
+        { label: 'Scope Check: Ensure thousands of characters of research match learner level', type: 'Depth Check' }
+      ];
+      const checkedCount = Object.values(state.verifyFlags).filter(Boolean).length;
+
+      return `
+        <div class="space-y-6">
+          <!-- Page Banner -->
+          <div class="bg-gradient-to-br from-indigo-800 via-blue-700 to-cyan-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">Page 2 of 4</span>
+              <span class="px-3 py-1 rounded-full bg-yellow-300 text-slate-900 text-xs font-extrabold">Quality Control</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-2">
+              Phase 1 (Cont.): Grounding, Models & Verification
+            </h2>
+            <p class="text-blue-100 text-sm sm:text-base max-w-2xl leading-relaxed">
+              Attach your own Gemini Notebook, switch to the right analytical model, and inspect the <strong>Verification List</strong> before generating any code.
+            </p>
+          </div>
+
+          <!-- 1. Notebook Grounding Modes -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-lg font-extrabold text-rose-700">1. NOTEBOOK GROUNDING MODES</h3>
+                <p class="text-xs text-slate-600 mt-0.5">Attach Gemini Notebook via: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-blue-800">+ icon &gt; More uploads</code></p>
+              </div>
+              <div class="inline-flex p-1 rounded-2xl bg-slate-100 border border-slate-200 self-start">
+                <button onclick="setGrounding('only')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${isOnly ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                  🔒 Notebook Only
+                </button>
+                <button onclick="setGrounding('first')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${!isOnly ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                  ⭐ Notebook First
+                </button>
+              </div>
+            </div>
+
+            <!-- SVG Comparison Diagram -->
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5">
+              <svg viewBox="0 0 540 150" class="w-full h-auto max-w-xl mx-auto">
+                <!-- Internal Notebook -->
+                <rect x="12" y="16" width="155" height="48" rx="12" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.5" />
+                <text x="89" y="45" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e3a8a">📓 Gemini Notebook</text>
+                <!-- External Sources -->
+                <rect x="12" y="86" width="155" height="48" rx="12" fill="${isOnly ? '#f1f5f9' : '#ecfdf5'}" stroke="${isOnly ? '#cbd5e1' : '#059669'}" stroke-width="2.5" stroke-dasharray="${isOnly ? '5 4' : '0'}" />
+                <text x="89" y="114" text-anchor="middle" font-size="12" font-weight="bold" fill="${isOnly ? '#94a3b8' : '#065f46'}">🌐 Search / YouTube</text>
+
+                <!-- Arrow 1 -->
+                <path d="M172 40 Q245 40 315 68" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" />
+                <polygon points="318,70 306,60 308,74" fill="#1d4ed8" />
+
+                <!-- Arrow 2 -->
+                ${isOnly ? `
+                  <path d="M172 110 Q245 110 315 82" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6 4" />
+                  <circle cx="242" cy="100" r="14" fill="#fee2e2" stroke="#dc2626" stroke-width="2" />
+                  <text x="242" y="105" text-anchor="middle" font-size="13" font-weight="bold" fill="#dc2626">🔒</text>
+                ` : `
+                  <path d="M172 110 Q245 110 315 82" fill="none" stroke="#059669" stroke-width="4" stroke-linecap="round" />
+                  <polygon points="318,80 308,76 306,90" fill="#059669" />
+                `}
+
+                <!-- Gemini Output -->
+                <rect x="325" y="42" width="200" height="66" rx="16" fill="#1e3a8a" />
+                <text x="425" y="71" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffffff">✨ Gemini Research</text>
+                <text x="425" y="91" text-anchor="middle" font-size="11" fill="#fde047">${isOnly ? 'Strictly Locked to Notebook' : 'Notebook + External Gaps Filled'}</text>
+              </svg>
+              <p class="text-center text-sm text-slate-700 mt-3">
+                ${isOnly
+                  ? '<span class="hl-yellow">Notebook Only</span>: Restricts Gemini strictly to internal notebook data ONLY (locked).'
+                  : '<span class="hl-yellow">Notebook First</span>: Prioritizes notebook data + fills gaps with external reliable sources & Search/YouTube.'
+                }
+              </p>
+            </div>
+          </div>
+
+          <!-- 2. Model Selection -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-lg font-extrabold text-rose-700 mb-3">2. MODEL SELECTION</h3>
+            <p class="text-xs text-slate-500 mb-4">Click a model card to compare its role in the workflow (switch from <strong>Auto</strong> before running Prompt 1).</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button onclick="setModel('neon')" class="text-left p-5 rounded-2xl border-2 transition-all ${isNeon ? 'bg-blue-50 border-blue-600 shadow-sm' : 'bg-white border-slate-200 hover:border-blue-300'}">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="hl-yellow text-sm">Neon Model</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">Recommended</span>
+                </div>
+                <p class="text-sm text-slate-700 leading-relaxed">
+                  Switch <strong>Auto → Neon</strong> for <strong>deep subject analysis</strong> in Prompt 1 and effective <strong>course assembly</strong> in Prompt 2.
+                </p>
+              </button>
+
+              <button onclick="setModel('carbon')" class="text-left p-5 rounded-2xl border-2 transition-all ${!isNeon ? 'bg-indigo-50 border-indigo-600 shadow-sm' : 'bg-white border-slate-200 hover:border-indigo-300'}">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="hl-yellow text-sm">Carbon Model</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Optional</span>
+                </div>
+                <p class="text-sm text-slate-700 leading-relaxed">
+                  Specialized specifically for <strong>coding tasks</strong>. Optional for Phase 2—only switch if you encounter issues with Neon.
+                </p>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. The Verification List -->
+          <div class="bg-white rounded-3xl border-2 border-rose-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+              <h3 class="text-lg font-extrabold text-rose-700">3. THE VERIFICATION LIST</h3>
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold ${checkedCount === 3 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${checkedCount} / 3 Reviewed
+              </span>
+            </div>
+            <p class="text-sm text-slate-600 mb-4">
+              Prompt 1 outputs <strong>thousands of characters</strong> of research. At the <strong>BOTTOM</strong> is the Verification List flagging potential factual inaccuracies &amp; visual/media errors. <strong>Review all items before generating code:</strong>
+            </p>
+            <div class="space-y-2.5">
+              ${flags.map((flag, i) => {
+                const done = state.verifyFlags[i];
+                return `
+                  <button onclick="toggleVerifyFlag(${i})" class="w-full text-left p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 transition ${done ? 'bg-emerald-50 border-emerald-400' : 'bg-slate-50 border-slate-200 hover:border-blue-400'}">
+                    <div class="flex items-center gap-3">
+                      <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${done ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-300 text-transparent'}">✓</span>
+                      <span class="text-sm font-medium ${done ? 'line-through text-emerald-900' : 'text-slate-800'}">${flag.label}</span>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${done ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-100 text-rose-700'}">${flag.type}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${checkedCount === 3 ? `
+              <div class="mt-4 p-3 rounded-xl bg-emerald-100 text-emerald-900 text-xs sm:text-sm font-bold text-center">
+                ✅ Verification complete! Your research corpus is ready for Gemini Canvas.
+              </div>
+            ` : ''}
+          </div>
+
+          ${renderCallouts({
+            commonMistake: 'Skipping the Verification List leads to broken visuals & wrong facts!',
+            examTip: 'Know Notebook Only vs. Notebook First + Neon vs. Carbon.'
+          })}
+
+          ${renderFooterNav('page1', 'Page 1: Research', 'page3', 'Page 3: Canvas UI & Widgets')}
+        </div>
+      `;
+    }
+
+    function setGrounding(mode) {
+      state.groundingMode = mode;
+      renderContent();
+    }
+    function setModel(m) {
+      state.selectedModel = m;
+      renderContent();
+    }
+    function toggleVerifyFlag(idx) {
+      state.verifyFlags[idx] = !state.verifyFlags[idx];
+      renderContent();
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 3: COURSE ARCHITECTURE & CANVAS UI
+    // -------------------------------------------------------------------------
+    function renderPage3() {
+      const wfDetails = {
+        intro: {
+          title: 'Intro Screen',
+          desc: 'Features a full-screen hero image overlaid with an Intro Card displaying the course Title, Subtitle, and primary Learning Objectives.'
+        },
+        sidebar: {
+          title: 'Left Sidebar',
+          desc: 'Houses a Dynamic Progress Bar (fills as modules are visited), a structured Table of Contents grouped into sections, and a direct Final Quiz link.'
+        },
+        content: {
+          title: 'Right Content Area',
+          desc: 'Starts each module with a Banner Image, Title, and Learning Outcomes, followed by T-L-A-T interactive widgets and a linear Next Module button.'
+        }
+      };
+      const activeWF = wfDetails[state.wireframeFocus];
+
+      const tabShowcase = {
+        tabs: {
+          title: 'Synchronized Text & Diagram',
+          desc: 'Clicking a concept tab updates both the instructional explanation and the accompanying visual diagram simultaneously.',
+          svg: `<svg viewBox="0 0 260 90" class="w-full h-auto"><rect width="260" height="90" rx="10" fill="#eff6ff"/><rect x="14" y="14" width="68" height="20" rx="6" fill="#1d4ed8"/><text x="48" y="28" text-anchor="middle" font-size="9" fill="#fff" font-weight="bold">Tab A</text><rect x="90" y="14" width="68" height="20" rx="6" fill="#dbeafe"/><text x="124" y="28" text-anchor="middle" font-size="9" fill="#1e40af" font-weight="bold">Tab B</text><rect x="14" y="42" width="144" height="34" rx="6" fill="#ffffff" stroke="#93c5fd"/><text x="86" y="63" text-anchor="middle" font-size="9.5" fill="#1e3a8a">Synced Text Content</text><circle cx="212" cy="52" r="24" fill="#fde047" stroke="#ca8a04" stroke-width="2"/><text x="212" y="56" text-anchor="middle" font-size="10" font-weight="bold" fill="#713f12">Diagram</text></svg>`
+        },
+        lightbox: {
+          title: 'Click-to-Zoom Lightbox',
+          desc: 'Every course image expands into a full lightbox modal when clicked, revealing deeper contextual information.',
+          svg: `<svg viewBox="0 0 260 90" class="w-full h-auto"><rect width="260" height="90" rx="10" fill="#fefce8"/><rect x="60" y="12" width="140" height="66" rx="8" fill="#ffffff" stroke="#eab308" stroke-width="2.5"/><text x="130" y="42" text-anchor="middle" font-size="18">🔍</text><text x="130" y="62" text-anchor="middle" font-size="10" font-weight="bold" fill="#854d0e">Click Image to Zoom!</text></svg>`
+        },
+        accordion: {
+          title: 'Collapsible Drawers & Galleries',
+          desc: 'Accordions hide deep details until clicked, while interactive image galleries let learners browse media at their own pace.',
+          svg: `<svg viewBox="0 0 260 90" class="w-full h-auto"><rect width="260" height="90" rx="10" fill="#f0fdf4"/><rect x="18" y="12" width="224" height="22" rx="6" fill="#16a34a"/><text x="32" y="27" font-size="9.5" font-weight="bold" fill="#ffffff">▾ Expanded Accordion Panel</text><rect x="18" y="38" width="224" height="38" rx="6" fill="#ffffff" stroke="#86efac"/><text x="130" y="61" text-anchor="middle" font-size="9.5" fill="#166534">Self-paced details + Media Carousel</text></svg>`
+        }
+      };
+
+      const gallerySlides = [
+        { title: 'Slide 1: Hero Intro Screen', note: 'Full-screen topic visual behind a floating objectives card.' },
+        { title: 'Slide 2: Interactive Tabs & Lightboxes', note: 'Students actively click to explore rather than reading walls of text.' },
+        { title: 'Slide 3: Scored Diagnostic Quiz', note: '5 questions × 4 options with instant + summary feedback.' }
+      ];
+
+      return `
+        <div class="space-y-6">
+          <!-- Page Banner -->
+          <div class="bg-gradient-to-br from-blue-700 via-indigo-700 to-purple-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">Page 3 of 4</span>
+              <span class="px-3 py-1 rounded-full bg-yellow-300 text-slate-900 text-xs font-extrabold">Canvas UI</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-2">
+              Phase 2: Course Architecture &amp; Canvas UI
+            </h2>
+            <p class="text-indigo-100 text-sm sm:text-base max-w-2xl leading-relaxed">
+              Enable <span class="bg-yellow-300 text-slate-900 px-1.5 py-0.5 rounded font-bold">Gemini Canvas</span> (in-browser workspace to compile &amp; preview code), paste Prompt 2, and run. <em>Neon compiles well; Carbon is optional.</em>
+            </p>
+          </div>
+
+          <!-- Interactive Dual-Pane Course Layout Schematic -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+              <div>
+                <h3 class="text-lg font-extrabold text-rose-700">DUAL-PANE COURSE LAYOUT</h3>
+                <p class="text-xs text-slate-500">Click any zone below to inspect its components, or open the Lightbox blueprint.</p>
+              </div>
+              <button onclick="openLightbox()" class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition">
+                🔍 Zoom Blueprint (Lightbox)
+              </button>
+            </div>
+
+            <!-- Clickable Wireframe -->
+            <div class="rounded-2xl border-2 border-slate-200 bg-slate-50 p-4 space-y-3 mb-4">
+              <button onclick="setWireframeFocus('intro')" class="w-full p-3 rounded-xl border-2 text-center transition ${state.wireframeFocus === 'intro' ? 'bg-blue-700 border-blue-700 text-white shadow-sm' : 'bg-white border-slate-300 hover:border-blue-400 text-slate-800'}">
+                <div class="font-extrabold text-xs uppercase tracking-wider">Intro Screen</div>
+                <div class="text-xs opacity-90">Full-screen hero image + Intro Card (Title, Subtitle, Objectives)</div>
+              </button>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <button onclick="setWireframeFocus('sidebar')" class="sm:col-span-4 p-4 rounded-xl border-2 text-left transition ${state.wireframeFocus === 'sidebar' ? 'bg-rose-600 border-rose-600 text-white shadow-sm' : 'bg-white border-slate-300 hover:border-rose-400 text-slate-800'}">
+                  <div class="font-extrabold text-xs uppercase tracking-wider mb-1">Left Sidebar</div>
+                  <div class="text-xs opacity-90 space-y-1">
+                    <div>• Dynamic Progress Bar</div>
+                    <div>• Table of Contents</div>
+                    <div>• Final Quiz Link</div>
+                  </div>
+                </button>
+                <button onclick="setWireframeFocus('content')" class="sm:col-span-8 p-4 rounded-xl border-2 text-left transition ${state.wireframeFocus === 'content' ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm' : 'bg-white border-slate-300 hover:border-emerald-400 text-slate-800'}">
+                  <div class="font-extrabold text-xs uppercase tracking-wider mb-1">Right Content Area</div>
+                  <div class="text-xs opacity-90">
+                    Banner Image • Module Title • Learning Outcomes • T-L-A-T Interactive Widgets • Next Module Button
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-sm text-indigo-950">
+              <strong>${activeWF.title}:</strong> ${activeWF.desc}
+            </div>
+          </div>
+
+          <!-- Interactive Widgets Showcase (T-L-A-T) -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <h3 class="text-lg font-extrabold text-rose-700">INTERACTIVE WIDGETS (T-L-A-T)</h3>
+
+            <!-- T: Tabbed Concepts -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="flex flex-wrap gap-2 mb-3">
+                ${[
+                  { id: 'tabs', label: '1. Tabbed Concepts' },
+                  { id: 'lightbox', label: '2. Expandable Lightboxes' },
+                  { id: 'accordion', label: '3. Accordions & Galleries' }
+                ].map(t => `
+                  <button onclick="setWidgetTab('${t.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.activeWidgetTab === t.id ? 'bg-blue-700 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}">
+                    ${t.label}
+                  </button>
+                `).join('')}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-white p-4 rounded-xl border border-slate-200">
+                <div>
+                  <div class="font-extrabold text-slate-900 text-sm mb-1">${tabShowcase[state.activeWidgetTab].title}</div>
+                  <p class="text-xs text-slate-600 leading-relaxed">${tabShowcase[state.activeWidgetTab].desc}</p>
+                </div>
+                <div>${tabShowcase[state.activeWidgetTab].svg}</div>
+              </div>
+            </div>
+
+            <!-- A: Accordion & Gallery -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-xs font-extrabold text-blue-700 uppercase mb-2">Interactive Accordion Demo</div>
+                <button onclick="togglePage3Accordion()" class="w-full p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between text-left text-xs font-bold text-slate-800 hover:border-blue-400">
+                  <span>Click to expand Automated Diagnostic Quiz specs</span>
+                  <span>${state.accordionOpen ? '▲' : '▼'}</span>
+                </button>
+                ${state.accordionOpen ? `
+                  <div class="mt-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 space-y-1">
+                    <div>• <span class="hl-yellow">5 multiple-choice questions, 4 options each</span>.</div>
+                    <div>• <strong class="underline">Choice-specific feedback</strong> (why right/wrong) + <strong class="underline">collective score summary</strong>.</div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-extrabold text-blue-700 uppercase">Media Gallery Carousel</span>
+                  <div class="flex gap-1">
+                    <button onclick="stepGallery(-1)" class="px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">‹</button>
+                    <button onclick="stepGallery(1)" class="px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">›</button>
+                  </div>
+                </div>
+                <div class="p-3 rounded-xl bg-white border border-slate-200">
+                  <div class="font-bold text-xs text-slate-900">${gallerySlides[state.galleryIndex].title}</div>
+                  <p class="text-xs text-slate-600 mt-1">${gallerySlides[state.galleryIndex].note}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- T: Timeline & Case Study at Module Bottom -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="text-xs font-extrabold text-blue-700 uppercase mb-3">Timelines &amp; Case Studies (Positioned at Module Bottom)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-white border border-slate-200">
+                  <div class="font-extrabold text-blue-700">Step 1 • Enable Canvas</div>
+                  <p class="text-slate-600 mt-0.5">Turn on the in-browser code workspace inside Gemini.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white border border-slate-200">
+                  <div class="font-extrabold text-blue-700">Step 2 • Paste Prompt 2</div>
+                  <p class="text-slate-600 mt-0.5">Run with Neon (or Carbon if needed) to compile the course.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white border border-slate-200">
+                  <div class="font-extrabold text-blue-700">Step 3 • Test Quiz</div>
+                  <p class="text-slate-600 mt-0.5">Verify 5 Qs × 4 options + dual feedback at the end.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${renderCallouts({
+            memoryTrick: 'T-L-A-T = Tabs, Lightboxes, Accordions, Timelines!',
+            examTip: '5 Qs × 4 Options + Dual Feedback (choice-specific + collective score summary)!'
+          })}
+
+          ${renderFooterNav('page2', 'Page 2: Grounding & Models', 'page4', 'Page 4: Editing & Publishing')}
+        </div>
+      `;
+    }
+
+    function setWireframeFocus(zone) { state.wireframeFocus = zone; renderContent(); }
+    function setWidgetTab(tab) { state.activeWidgetTab = tab; renderContent(); }
+    function togglePage3Accordion() { state.accordionOpen = !state.accordionOpen; renderContent(); }
+    function stepGallery(dir) {
+      state.galleryIndex = (state.galleryIndex + dir + 3) % 3;
+      renderContent();
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 4: REFINEMENT, EDITING, PUBLISHING & KNOWLEDGE GAPS
+    // -------------------------------------------------------------------------
+    function renderPage4() {
+      const isAI = state.editMode === 'ai';
+      const isSites = state.exportPath === 'sites';
+
+      return `
+        <div class="space-y-6">
+          <!-- Page Banner -->
+          <div class="bg-gradient-to-br from-emerald-700 via-teal-700 to-blue-800 rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">Page 4 of 4</span>
+              <span class="px-3 py-1 rounded-full bg-yellow-300 text-slate-900 text-xs font-extrabold">Launch &amp; Watch-Outs</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-2">
+              Phase 3: Refinement, Editing &amp; Publishing
+            </h2>
+            <p class="text-emerald-100 text-sm sm:text-base max-w-2xl leading-relaxed">
+              Compare <strong>AI Prompt Editing</strong> vs. <strong>Manual Code Editing</strong>, export via <strong>Google Sites</strong> or standalone <strong>.html</strong>, and review the key Knowledge Gaps.
+            </p>
+          </div>
+
+          <!-- 1. Two Ways to Edit the Course (Interactive Simulator) -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-lg font-extrabold text-rose-700 mb-3">1. TWO WAYS TO EDIT THE COURSE</h3>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Controls -->
+              <div class="lg:col-span-7 space-y-4">
+                <div class="flex gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
+                  <button onclick="setEditMode('ai')" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold transition ${isAI ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                    💬 AI Prompt Editing
+                  </button>
+                  <button onclick="setEditMode('manual')" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold transition ${!isAI ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                    ⚡ Manual Code Editing
+                  </button>
+                </div>
+
+                ${isAI ? `
+                  <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="text-xs text-slate-700 leading-relaxed">
+                      <strong>Trade-off:</strong> Slower (<strong>Full Recompilation</strong> from scratch), requires no coding skill. Must use <span class="hl-yellow">strict negative constraints</span>!
+                    </div>
+                    <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                      <input type="checkbox" ${state.includeNegativeConstraint ? 'checked' : ''} onchange="toggleNegativeConstraint(this.checked)" class="w-4 h-4 accent-blue-700" />
+                      <span class="text-xs font-bold text-slate-800">Include <span class="text-rose-700">"change nothing but..."</span> constraint</span>
+                    </label>
+                    <button onclick="runAiEditSim()" class="w-full py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs transition">
+                      ▶ Run Prompt: "${state.includeNegativeConstraint ? 'Change nothing but the background to light blue & update title' : 'Make the background light blue & update title'}"
+                    </button>
+                  </div>
+                ` : `
+                  <div class="p-4 rounded-2xl bg-slate-900 text-slate-100 font-mono text-xs space-y-3">
+                    <div class="text-emerald-400">// Click "Code" button → Instant edit (great for quick typos!)</div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sky-400">&lt;h1&gt;</span>
+                      <input type="text" value="${escapeHtml(state.simTitle)}" oninput="manualTitleUpdate(this.value)" class="flex-1 bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white font-sans font-bold text-xs outline-none" />
+                      <span class="text-sky-400">&lt;/h1&gt;</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-amber-300">background-color:</span>
+                      <input type="color" value="${state.simBg}" oninput="manualBgUpdate(this.value)" class="w-8 h-6 rounded cursor-pointer border-0 bg-transparent" />
+                      <span id="manual-bg-hex" class="text-slate-300">${state.simBg}</span>
+                    </div>
+                  </div>
+                `}
+              </div>
+
+              <!-- Live Preview Box -->
+              <div class="lg:col-span-5">
+                <div id="sim-preview" style="background-color: ${state.simBg};" class="h-full min-h-[190px] rounded-2xl border-2 ${state.simLayoutBroken ? 'border-rose-500 border-dashed' : 'border-slate-200'} p-4 flex flex-col justify-between relative transition-all">
+                  ${state.simRecompiling ? `
+                    <div class="absolute inset-0 bg-white/85 rounded-2xl flex flex-col items-center justify-center z-10">
+                      <div class="text-2xl mb-1">⏳</div>
+                      <div class="text-xs font-extrabold text-blue-800">Full Recompilation from scratch...</div>
+                    </div>
+                  ` : ''}
+                  <div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Course Preview Window</div>
+                    <h4 id="sim-title-el" class="font-extrabold text-base text-slate-900 ${state.simLayoutBroken ? 'rotate-2 text-rose-700' : ''}">${escapeHtml(state.simTitle)}</h4>
+                    ${state.simLayoutBroken ? `
+                      <p class="mt-2 text-xs font-bold text-rose-700 bg-rose-100 p-2 rounded-lg">
+                        ⚠️ Oops! Because you forgot "change nothing but...", the AI accidentally altered your quiz &amp; sidebar layout!
+                      </p>
+                    ` : `
+                      <p class="mt-2 text-xs text-slate-600">Sidebar, tabs, lightboxes, and 5-question quiz remain 100% intact!</p>
+                    `}
+                  </div>
+                  <div class="pt-3 border-t border-slate-900/10 flex justify-between items-center text-[11px] font-bold">
+                    <span class="${state.simLayoutBroken ? 'text-rose-600' : 'text-emerald-700'}">${state.simLayoutBroken ? '❌ Quiz Disrupted' : '✅ Layout Intact'}</span>
+                    <button onclick="resetSim()" class="text-blue-700 hover:underline">Reset</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Export & Distribution Flowchart -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-lg font-extrabold text-rose-700 mb-3">2. EXPORT &amp; DISTRIBUTION (TOP-RIGHT EXPORT BTN)</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <button onclick="setExportPath('sites')" class="text-left p-4 rounded-2xl border-2 transition ${isSites ? 'bg-blue-50 border-blue-600 shadow-xs' : 'bg-white border-slate-200 hover:border-blue-300'}">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="hl-yellow text-xs">Path A: Google Sites</span>
+                  <span class="text-xs font-bold text-blue-700">Zero-Code Link</span>
+                </div>
+                <p class="text-xs text-slate-600">Fastest way to share a hosted link with students. Automatically saved in Google Drive.</p>
+              </button>
+              <button onclick="setExportPath('html')" class="text-left p-4 rounded-2xl border-2 transition ${!isSites ? 'bg-emerald-50 border-emerald-600 shadow-xs' : 'bg-white border-slate-200 hover:border-emerald-300'}">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="hl-yellow text-xs">Path B: Download the Code</span>
+                  <span class="text-xs font-bold text-emerald-700">Portable .html</span>
+                </div>
+                <p class="text-xs text-slate-600">Downloads a self-contained <code>.html</code> file to upload to your own web server or LMS.</p>
+              </button>
+            </div>
+
+            <!-- Step-by-Step Branching Flow -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                ${isSites ? `
+                  <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-white">Export Button</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-yellow-200 text-slate-900">Google Sites</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-300">Publish</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-300">Set short URL slug</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-300">Copy URL &amp; Save</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white">Stored in Google Drive</span>
+                ` : `
+                  <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-white">Export Button</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-yellow-200 text-slate-900">Download the code</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-300">Self-contained .html file</span>
+                  <span class="text-rose-500">→</span>
+                  <span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white">Upload to own web server or LMS (portable!)</span>
+                `}
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Knowledge Gaps / Watch-Outs -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-lg font-extrabold text-rose-700 mb-3">KNOWLEDGE GAPS / WATCH-OUTS</h3>
+            <ul class="space-y-2 text-sm text-slate-700">
+              <li class="flex items-start gap-2"><span class="text-amber-500 font-bold">•</span> Exact prompt syntax is external (provided via pinned comment link).</li>
+              <li class="flex items-start gap-2"><span class="text-amber-500 font-bold">•</span> Underlying web framework &amp; quiz gradebook tracking are not specified.</li>
+              <li class="flex items-start gap-2"><span class="text-amber-500 font-bold">•</span> Link persistence for hotlinked YouTube / Google Search media is not detailed.</li>
+            </ul>
+          </div>
+
+          ${renderCallouts({
+            commonMistake: 'Forgetting "change nothing but..." can break your quiz or layout!',
+            examTip: 'Google Sites exports live in Google Drive!'
+          })}
+
+          ${renderFooterNav('page3', 'Page 3: Canvas UI', 'flashcards', 'Next: Active Recall Flashcards')}
+        </div>
+      `;
+    }
+
+    function setEditMode(m) { state.editMode = m; renderContent(); }
+    function toggleNegativeConstraint(val) { state.includeNegativeConstraint = val; renderContent(); }
+    function runAiEditSim() {
+      if (state.simRecompiling) return;
+      state.simRecompiling = true;
+      renderContent();
+      setTimeout(() => {
+        state.simRecompiling = false;
+        state.simBg = '#e0f2fe';
+        state.simTitle = 'Alexander the Great: Interactive Edition';
+        state.simLayoutBroken = !state.includeNegativeConstraint;
+        renderContent();
+      }, 900);
+    }
+    function manualTitleUpdate(val) {
+      state.simTitle = val;
+      state.simLayoutBroken = false;
+      const el = document.getElementById('sim-title-el');
+      if (el) el.textContent = val;
+    }
+    function manualBgUpdate(val) {
+      state.simBg = val;
+      state.simLayoutBroken = false;
+      const box = document.getElementById('sim-preview');
+      const hex = document.getElementById('manual-bg-hex');
+      if (box) box.style.backgroundColor = val;
+      if (hex) hex.textContent = val;
+    }
+    function resetSim() {
+      state.simBg = '#ffffff';
+      state.simTitle = 'Alexander the Great: Rise of an Empire';
+      state.simLayoutBroken = false;
+      renderContent();
+    }
+    function setExportPath(p) { state.exportPath = p; renderContent(); }
+
+    // -------------------------------------------------------------------------
+    // ACTIVE RECALL FLASHCARDS
+    // -------------------------------------------------------------------------
+    function renderFlashcards() {
+      const card = flashcards[state.cardIndex];
+      return `
+        <div class="space-y-6">
+          <div class="bg-gradient-to-br from-amber-500 to-orange-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+            <div class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider mb-2">Exam Prep</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-1">Active Recall Flashcards</h2>
+            <p class="text-amber-50 text-sm">Tap the card to flip between key terms and exam-ready definitions from all 4 notebook pages.</p>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col items-center">
+            <div class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-4">
+              Card ${state.cardIndex + 1} of ${flashcards.length}
+            </div>
+
+            <!-- Flippable Card -->
+            <button onclick="flipCard()" class="w-full max-w-lg min-h-[220px] perspective-1000 text-left focus:outline-none">
+              <div class="relative w-full min-h-[220px] transition-transform duration-500 preserve-3d ${state.cardFlipped ? 'rotate-y-180' : ''}">
+                <!-- Front -->
+                <div class="absolute inset-0 backface-hidden rounded-3xl bg-blue-50 border-2 border-blue-200 p-8 flex flex-col items-center justify-center text-center shadow-xs">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-blue-600 mb-2">Key Term</span>
+                  <h3 class="text-2xl font-extrabold text-slate-900">${card.term}</h3>
+                  <span class="mt-5 text-xs font-semibold text-slate-400">Click to reveal answer ↻</span>
+                </div>
+                <!-- Back -->
+                <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-amber-50 border-2 border-amber-300 p-8 flex flex-col items-center justify-center text-center shadow-xs">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-2">Study Note Definition</span>
+                  <p class="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">${card.def}</p>
+                </div>
+              </div>
+            </button>
+
+            <div class="flex items-center gap-3 mt-6">
+              <button onclick="moveCard(-1)" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition">
+                ← Prev
+              </button>
+              <button onclick="flipCard()" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition">
+                Flip Card
+              </button>
+              <button onclick="moveCard(1)" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition">
+                Next →
+              </button>
+            </div>
+          </div>
+
+          ${renderFooterNav('page4', 'Page 4: Publishing', 'quiz', 'Final: 5-Question Diagnostic Quiz')}
+        </div>
+      `;
+    }
+
+    function flipCard() { state.cardFlipped = !state.cardFlipped; renderContent(); }
+    function moveCard(dir) {
+      state.cardIndex = (state.cardIndex + dir + flashcards.length) % flashcards.length;
+      state.cardFlipped = false;
+      renderContent();
+    }
+
+    // -------------------------------------------------------------------------
+    // 5-QUESTION DIAGNOSTIC QUIZ
+    // -------------------------------------------------------------------------
+    function renderQuiz() {
+      const answeredCount = Object.keys(state.quizAnswers).length;
+      const allDone = answeredCount === quizQuestions.length;
+      let score = 0;
+      quizQuestions.forEach((item, idx) => {
+        if (state.quizAnswers[idx] === item.correct) score++;
+      });
+
+      return `
+        <div class="space-y-6">
+          <div class="bg-gradient-to-br from-rose-600 via-pink-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+            <div class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider mb-2">5 Qs × 4 Options + Dual Feedback</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-1">Automated Diagnostic Quiz</h2>
+            <p class="text-rose-100 text-sm">Test your mastery of all 4 handwritten study note pages with instant choice-specific feedback and a collective score summary.</p>
+          </div>
+
+          <div class="space-y-4">
+            ${quizQuestions.map((item, qIdx) => {
+              const chosen = state.quizAnswers[qIdx];
+              const isAnswered = chosen !== undefined;
+              return `
+                <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                  <div class="flex items-start gap-3 mb-4">
+                    <span class="w-7 h-7 rounded-xl bg-blue-100 text-blue-800 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${qIdx + 1}</span>
+                    <h3 class="font-extrabold text-slate-900 text-sm sm:text-base leading-snug">${item.q}</h3>
+                  </div>
+                  <div class="space-y-2">
+                    ${item.options.map((opt, oIdx) => {
+                      const isThis = chosen === oIdx;
+                      const isRight = oIdx === item.correct;
+                      let cls = 'bg-slate-50 border-slate-200 hover:border-blue-400 text-slate-700';
+                      if (isAnswered) {
+                        if (isThis && isRight) cls = 'bg-emerald-50 border-emerald-500 text-emerald-950 font-bold';
+                        else if (isThis && !isRight) cls = 'bg-rose-50 border-rose-500 text-rose-950 font-bold';
+                        else if (isRight) cls = 'bg-emerald-50/60 border-emerald-300 text-emerald-900';
+                        else cls = 'bg-slate-50 border-slate-200 text-slate-400';
+                      }
+                      return `
+                        <button onclick="selectAnswer(${qIdx}, ${oIdx})" class="w-full text-left p-3.5 rounded-2xl border-2 text-xs sm:text-sm transition flex items-center justify-between gap-2 ${cls}">
+                          <span>${opt}</span>
+                          ${isAnswered && isThis ? `<span>${isRight ? '✅' : '❌'}</span>` : ''}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${isAnswered ? `
+                    <div class="mt-3 p-3.5 rounded-2xl text-xs sm:text-sm font-medium ${chosen === item.correct ? 'bg-emerald-100/80 text-emerald-950 border border-emerald-200' : 'bg-amber-50 text-amber-950 border border-amber-200'}">
+                      ${item.feedback[chosen]}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${allDone ? `
+            <div class="bg-white rounded-3xl border-2 border-blue-200 p-6 sm:p-8 text-center shadow-md">
+              <div class="text-4xl mb-2">${score === 5 ? '🏆' : score >= 3 ? '🌟' : '📘'}</div>
+              <div class="inline-block px-4 py-1 rounded-full bg-blue-100 text-blue-800 font-extrabold text-sm mb-2">
+                Collective Score Summary: ${score} / 5 (${Math.round((score / 5) * 100)}%)
+              </div>
+              <h3 class="text-xl font-extrabold text-slate-900 mb-2">
+                ${score === 5 ? 'Exam-Ready Mastery!' : score >= 3 ? 'Strong Understanding!' : 'Keep Reviewing Your Notes!'}
+              </h3>
+              <p class="text-sm text-slate-600 max-w-md mx-auto mb-5">
+                ${score === 5
+                  ? 'You aced every phase—from Two-Prompt Research and Grounding Modes to Canvas UI, Negative Constraints, and Google Sites Export!'
+                  : 'Review the choice-specific feedback above or flip through the Active Recall Flashcards before retrying.'}
+              </p>
+              <button onclick="resetQuiz()" class="px-6 py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow-md transition">
+                🔄 Retake Diagnostic Quiz
+              </button>
+            </div>
+          ` : `
+            <div class="p-4 rounded-2xl bg-slate-100 text-slate-500 text-xs sm:text-sm font-semibold text-center">
+              Complete all 5 questions to unlock your Collective Score Summary (${answeredCount}/5 answered).
+            </div>
+          `}
+
+          ${renderFooterNav('flashcards', 'Back to Flashcards', null, '')}
+        </div>
+      `;
+    }
+
+    function selectAnswer(qIdx, oIdx) {
+      state.quizAnswers[qIdx] = oIdx;
+      renderContent();
+    }
+    function resetQuiz() {
+      state.quizAnswers = {};
+      renderContent();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 5. BOOTSTRAP APP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSidebar();
+      renderContent();
+    });
+  </script>
+</body>
+</html>
